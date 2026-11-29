@@ -1,0 +1,16 @@
+.env
+storage/auth/users.enc
+storage/auth/.htpasswd
+storage/db/*.sqlite
+storage/db/*.sqlite-journal
+storage/sessions/*
+!storage/sessions/.htaccess
+!storage/sessions/.gitkeep
+public/uploads/attachment_files/*
+!public/uploads/attachment_files/.htaccess
+!public/uploads/attachment_files/.gitkeep
+public/uploads/avatars/*
+!public/uploads/avatars/.htaccess
+!public/uploads/avatars/.gitkeep
+*.log
+.DS_Store

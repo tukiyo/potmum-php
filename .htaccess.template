@@ -1,0 +1,91 @@
+# ==============================================================================
+# Potmum-PHP .htaccess 雛形（初期値: 全拒否・ホワイトリスト形式 + Basic認証）
+# ==============================================================================
+# 使い方:
+#   - 初期値は「全拒否 (Require all denied)」になっています。
+#   - 許可IPを追加する場合は管理画面「設定 > セキュリティ」(/setting/security)
+#     または CLI (php bin/manage_htaccess.php add <IP>) をご利用ください。
+#   - 手動編集する場合は下記の # BEGIN POTMUM_IP_WHITELIST 〜 # END POTMUM_IP_WHITELIST
+#     を書き換えてください。
+# ==============================================================================
+
+# BEGIN POTMUM_IP_WHITELIST
+# ホワイトリスト形式（初期値: 全拒否。管理画面またはCLIで許可IPを追加してください）
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
+# END POTMUM_IP_WHITELIST
+
+# --- (参考) 手動で「許可IPホワイトリスト + Basic認証」を書く場合の例 ---
+# AuthType Basic
+# AuthName "Potmum Restricted Area"
+# AuthUserFile /path/to/potmum-php/storage/auth/.htpasswd
+# <IfModule mod_authz_core.c>
+#     <RequireAll>
+#         <RequireAny>
+#             Require ip 203.0.113.10
+#             Require ip 192.168.1.0/24
+#         </RequireAny>
+#         Require valid-user
+#     </RequireAll>
+# </IfModule>
+
+# --- (参考) リバースプロキシ / ロードバランサー経由（X-Forwarded-For でIP判定） ---
+# SetEnvIf X-Forwarded-For "^203\.0\.113\.10(,|$)" allow_ip
+# <RequireAll>
+#     Require env allow_ip
+#     Require valid-user
+# </RequireAll>
+
+# ------------------------------------------------------------------------------
+# セキュリティ設定（レンタルサーバー互換）
+# ------------------------------------------------------------------------------
+# ※ 一部のレンタルサーバーでは Options 指定により 500 エラーが発生するため
+#    デフォルトではコメントアウトしています。利用可能な環境では有効化してください。
+# Options -Indexes
+
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "no-referrer"
+    Header always set X-Robots-Tag "noindex, nofollow, noarchive"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+</IfModule>
+
+# ------------------------------------------------------------------------------
+# URL リライト（フロントコントローラー public/index.php へ転送）
+# ------------------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # サブディレクトリに配置する場合は RewriteBase を設定してください
+    # RewriteBase /potmum/public/
+
+    # Authorization ヘッダーを PHP に渡す（CGI/FastCGI 環境向け）
+    RewriteCond %{HTTP:Authorization} ^(.*)
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
+
+    # 記事添付画像は必ず PHP の認証チェック経由で配信（未ログイン直リンク流出防止）
+    RewriteRule ^uploads/attachment_files/ index.php [QSA,L]
+
+    # 実ファイルまたはディレクトリが存在する場合はそのまま配信
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
+</IfModule>

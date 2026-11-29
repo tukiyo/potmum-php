@@ -1,0 +1,15 @@
+# ==============================================================================
+# アップロード画像ディレクトリ保護（直接アクセス完全拒否・PHP認証経由配信）
+# ==============================================================================
+# 画像は public/.htaccess の RewriteRule 経由で PHP (AttachmentFilesController::serve)
+# がログイン認証を確認した上で配信します。
+# 直接アクセスは常に 403 で拒否されるため、未ログイン状態での画像URL直リンク流出や
+# スクリプト実行を完全に防止します。
+
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
